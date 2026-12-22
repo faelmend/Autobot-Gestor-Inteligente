@@ -1,0 +1,230 @@
+{
+  "entities": {
+    "AdminMarker": {
+      "title": "AdminMarker",
+      "description": "Marks a UID as the master administrator.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "createdAt"]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Public-safe operator profile inside the CRM.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "role": { "type": "string", "enum": ["admin", "seller"] },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "role", "active", "createdAt", "updatedAt"]
+    },
+    "UserPrivateInfo": {
+      "title": "UserPrivateInfo",
+      "description": "Isolated private email information for a CRM user.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "minLength": 3, "maxLength": 200 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "updatedAt"]
+    },
+    "Dealership": {
+      "title": "Dealership",
+      "description": "White-label dealership tenant configured by the master admin.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "brandColor": { "type": "string", "minLength": 4, "maxLength": 20 },
+        "logoUrl": { "type": "string", "maxLength": 400 },
+        "address": { "type": "string", "maxLength": 240 },
+        "businessHours": { "type": "string", "maxLength": 160 },
+        "phone": { "type": "string", "maxLength": 30 },
+        "active": { "type": "boolean" },
+        "aiName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "aiTone": { "type": "string", "enum": ["consultivo", "direto", "cordial"] },
+        "aiRules": { "type": "string", "maxLength": 2000 },
+        "aiFaq": { "type": "string", "maxLength": 2000 },
+        "qualificationQuestions": { "type": "string", "maxLength": 1000 },
+        "roundRobinIndex": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "name", "brandColor", "active", "aiName", "aiTone", "roundRobinIndex", "createdAt", "updatedAt"]
+    },
+    "StoreSettings": {
+      "title": "StoreSettings",
+      "description": "Default global settings and active dealership pointer.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "dealershipName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "address": { "type": "string", "maxLength": 240 },
+        "businessHours": { "type": "string", "maxLength": 160 },
+        "aiName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "aiTone": { "type": "string", "enum": ["consultivo", "direto", "cordial"] },
+        "aiRules": { "type": "string", "maxLength": 2000 },
+        "qualificationQuestions": { "type": "string", "maxLength": 1000 },
+        "roundRobinIndex": { "type": "number" },
+        "seeded": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "dealershipName", "aiName", "aiTone", "roundRobinIndex", "seeded", "createdAt", "updatedAt"]
+    },
+    "Seller": {
+      "title": "Seller",
+      "description": "Manager or salesperson linked to a dealership.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "dealershipId": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "email": { "type": "string", "maxLength": 200 },
+        "memberRole": { "type": "string", "enum": ["gerente", "vendedor"] },
+        "phone": { "type": "string", "maxLength": 30 },
+        "specialty": { "type": "string", "enum": ["novo", "seminovo", "ambos"] },
+        "workHours": { "type": "string", "maxLength": 100 },
+        "active": { "type": "boolean" },
+        "leadCount": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "name", "specialty", "active", "leadCount", "createdAt", "updatedAt"]
+    },
+    "Vehicle": {
+      "title": "Vehicle",
+      "description": "New or used vehicle available in dealership inventory.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "dealershipId": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "brand": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "model": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "year": { "type": "number" },
+        "condition": { "type": "string", "enum": ["novo", "seminovo"] },
+        "mileage": { "type": "number" },
+        "price": { "type": "number" },
+        "color": { "type": "string", "maxLength": 40 },
+        "transmission": { "type": "string", "maxLength": 40 },
+        "fuel": { "type": "string", "maxLength": 40 },
+        "status": { "type": "string", "enum": ["disponivel", "reservado", "vendido"] },
+        "imageUrl": { "type": "string", "maxLength": 400 },
+        "notes": { "type": "string", "maxLength": 600 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "title", "brand", "model", "year", "condition", "mileage", "price", "status", "createdAt", "updatedAt"]
+    },
+    "WhatsAppChannel": {
+      "title": "WhatsAppChannel",
+      "description": "Connected WhatsApp number linked to a dealership and AI SDR.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "dealershipId": { "type": "string", "maxLength": 128 },
+        "label": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "phoneNumber": { "type": "string", "minLength": 4, "maxLength": 30 },
+        "provider": { "type": "string", "enum": ["meta", "zapi", "evolution"] },
+        "department": { "type": "string", "enum": ["geral", "novo", "seminovo"] },
+        "connectionState": { "type": "string", "enum": ["nao_configurado", "aguardando_token", "ativo"] },
+        "aiEnabled": { "type": "boolean" },
+        "active": { "type": "boolean" },
+        "notes": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "label", "phoneNumber", "provider", "department", "aiEnabled", "active", "createdAt", "updatedAt"]
+    },
+    "Lead": {
+      "title": "Lead",
+      "description": "Sales lead tracked across the dealership funnel.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "dealershipId": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "phone": { "type": "string", "minLength": 4, "maxLength": 30 },
+        "source": { "type": "string", "maxLength": 60 },
+        "stage": {
+          "type": "string",
+          "enum": ["novo", "atendimento_ia", "qualificado", "visita_agendada", "negociacao", "vendido", "perdido"]
+        },
+        "interestType": { "type": "string", "enum": ["indefinido", "novo", "seminovo"] },
+        "vehicleModel": { "type": "string", "maxLength": 120 },
+        "vehicleId": { "type": "string", "maxLength": 128 },
+        "budget": { "type": "number" },
+        "paymentMethod": { "type": "string", "maxLength": 80 },
+        "tradeIn": { "type": "string", "maxLength": 160 },
+        "sellerId": { "type": "string", "maxLength": 128 },
+        "sellerName": { "type": "string", "maxLength": 100 },
+        "channelId": { "type": "string", "maxLength": 128 },
+        "aiActive": { "type": "boolean" },
+        "aiSummary": { "type": "string", "maxLength": 1000 },
+        "lostReason": { "type": "string", "maxLength": 240 },
+        "notes": { "type": "string", "maxLength": 1500 },
+        "nextFollowUp": { "type": "string", "maxLength": 40 },
+        "lastMessagePreview": { "type": "string", "maxLength": 240 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "name", "phone", "stage", "interestType", "aiActive", "createdAt", "updatedAt"]
+    },
+    "LeadMessage": {
+      "title": "LeadMessage",
+      "description": "WhatsApp or simulated chat message attached to a lead.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "leadId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "sender": { "type": "string", "enum": ["customer", "ai", "seller"] },
+        "text": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "authorName": { "type": "string", "maxLength": 100 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "leadId", "sender", "text", "createdAt"]
+    },
+    "Appointment": {
+      "title": "Appointment",
+      "description": "Scheduled dealership visit, test-drive, meeting, or trade-in appraisal.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "dealershipId": { "type": "string", "maxLength": 128 },
+        "leadId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "leadName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "sellerId": { "type": "string", "maxLength": 128 },
+        "sellerName": { "type": "string", "maxLength": 100 },
+        "type": { "type": "string", "enum": ["visita", "test_drive", "reuniao", "avaliacao_usado"] },
+        "date": { "type": "string", "minLength": 8, "maxLength": 20 },
+        "time": { "type": "string", "minLength": 4, "maxLength": 10 },
+        "notes": { "type": "string", "maxLength": 500 },
+        "status": { "type": "string", "enum": ["agendada", "confirmada", "realizada", "cancelada", "no_show"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "leadId", "leadName", "type", "date", "time", "status", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/admins/{uid}": { "schema": { "$ref": "#/entities/AdminMarker" }, "description": "Admin marker documents." },
+    "/users/{uid}": { "schema": { "$ref": "#/entities/UserProfile" }, "description": "CRM operator profiles." },
+    "/users/{uid}/private/{infoId}": { "schema": { "$ref": "#/entities/UserPrivateInfo" }, "description": "Isolated email PII." },
+    "/dealerships/{dealershipId}": { "schema": { "$ref": "#/entities/Dealership" }, "description": "White-label dealerships." },
+    "/settings/{ownerId}": { "schema": { "$ref": "#/entities/StoreSettings" }, "description": "Global workspace settings." },
+    "/sellers/{sellerId}": { "schema": { "$ref": "#/entities/Seller" }, "description": "Dealership managers and salespeople." },
+    "/vehicles/{vehicleId}": { "schema": { "$ref": "#/entities/Vehicle" }, "description": "New and used vehicle stock." },
+    "/whatsappChannels/{channelId}": { "schema": { "$ref": "#/entities/WhatsAppChannel" }, "description": "WhatsApp channels and API configs." },
+    "/leads/{leadId}": { "schema": { "$ref": "#/entities/Lead" }, "description": "Sales funnel leads." },
+    "/leads/{leadId}/messages/{messageId}": { "schema": { "$ref": "#/entities/LeadMessage" }, "description": "Lead conversation messages." },
+    "/appointments/{appointmentId}": { "schema": { "$ref": "#/entities/Appointment" }, "description": "Scheduled visits and test-drives." }
+  }
+}

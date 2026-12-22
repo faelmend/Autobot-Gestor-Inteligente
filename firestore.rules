@@ -1,0 +1,454 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // Master Admin is strictly rafaelmendoncaal@gmail.com (verified)
+    function isAdmin() {
+      return isVerified() && request.auth.token.email == 'rafaelmendoncaal@gmail.com';
+    }
+
+    function isOwner(ownerId) {
+      return isVerified() && request.auth.uid == ownerId;
+    }
+
+    function isOptionalString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isOptionalNumber(data, key, minVal, maxVal) {
+      return !(key in data) || (data[key] is number && data[key] >= minVal && data[key] <= maxVal);
+    }
+
+    function isValidAdminMarker(data, uid) {
+      return data.keys().hasAll(['uid', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'createdAt'])
+        && data.uid is string && data.uid == uid && isValidId(data.uid)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidUserProfile(data, uid) {
+      return data.keys().hasAll(['uid', 'displayName', 'role', 'active', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'role', 'active', 'createdAt', 'updatedAt'])
+        && data.uid is string && data.uid == uid && isValidId(data.uid)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+        && data.role in ['admin', 'seller']
+        && data.active is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserPrivateInfo(data, uid) {
+      return data.keys().hasAll(['uid', 'email', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'updatedAt'])
+        && data.uid is string && data.uid == uid && isValidId(data.uid)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 200
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDealership(data) {
+      return data.keys().hasAll(['ownerId', 'name', 'brandColor', 'active', 'aiName', 'aiTone', 'roundRobinIndex', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'ownerId', 'name', 'brandColor', 'logoUrl', 'address', 'businessHours', 'phone',
+          'active', 'aiName', 'aiTone', 'aiRules', 'aiFaq', 'qualificationQuestions',
+          'roundRobinIndex', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string && isValidId(data.ownerId)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.brandColor is string && data.brandColor.size() >= 4 && data.brandColor.size() <= 20
+        && isOptionalString(data, 'logoUrl', 400)
+        && isOptionalString(data, 'address', 240)
+        && isOptionalString(data, 'businessHours', 160)
+        && isOptionalString(data, 'phone', 30)
+        && data.active is bool
+        && data.aiName is string && data.aiName.size() >= 1 && data.aiName.size() <= 60
+        && data.aiTone in ['consultivo', 'direto', 'cordial']
+        && isOptionalString(data, 'aiRules', 2000)
+        && isOptionalString(data, 'aiFaq', 2000)
+        && isOptionalString(data, 'qualificationQuestions', 1000)
+        && data.roundRobinIndex is number && data.roundRobinIndex >= 0 && data.roundRobinIndex <= 1000000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStoreSettings(data, ownerId) {
+      return data.keys().hasAll(['ownerId', 'dealershipName', 'aiName', 'aiTone', 'roundRobinIndex', 'seeded', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'dealershipName', 'address', 'businessHours', 'aiName', 'aiTone', 'aiRules', 'qualificationQuestions', 'roundRobinIndex', 'seeded', 'createdAt', 'updatedAt'])
+        && data.ownerId is string && data.ownerId == ownerId && isValidId(data.ownerId)
+        && data.dealershipName is string && data.dealershipName.size() >= 1 && data.dealershipName.size() <= 120
+        && isOptionalString(data, 'address', 240)
+        && isOptionalString(data, 'businessHours', 160)
+        && data.aiName is string && data.aiName.size() >= 1 && data.aiName.size() <= 60
+        && data.aiTone in ['consultivo', 'direto', 'cordial']
+        && isOptionalString(data, 'aiRules', 2000)
+        && isOptionalString(data, 'qualificationQuestions', 1000)
+        && data.roundRobinIndex is number && data.roundRobinIndex >= 0 && data.roundRobinIndex <= 1000000
+        && data.seeded is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSeller(data) {
+      return data.keys().hasAll(['ownerId', 'name', 'specialty', 'active', 'leadCount', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'dealershipId', 'name', 'email', 'memberRole', 'phone', 'specialty', 'workHours', 'active', 'leadCount', 'createdAt', 'updatedAt'])
+        && data.ownerId is string && isValidId(data.ownerId)
+        && isOptionalString(data, 'dealershipId', 128)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 100
+        && isOptionalString(data, 'email', 200)
+        && (!('memberRole' in data) || data.memberRole in ['gerente', 'vendedor'])
+        && isOptionalString(data, 'phone', 30)
+        && data.specialty in ['novo', 'seminovo', 'ambos']
+        && isOptionalString(data, 'workHours', 100)
+        && data.active is bool
+        && data.leadCount is number && data.leadCount >= 0 && data.leadCount <= 1000000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidVehicle(data) {
+      return data.keys().hasAll(['ownerId', 'title', 'brand', 'model', 'year', 'condition', 'mileage', 'price', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'dealershipId', 'title', 'brand', 'model', 'year', 'condition', 'mileage', 'price', 'color', 'transmission', 'fuel', 'status', 'imageUrl', 'notes', 'createdAt', 'updatedAt'])
+        && data.ownerId is string && isValidId(data.ownerId)
+        && isOptionalString(data, 'dealershipId', 128)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 140
+        && data.brand is string && data.brand.size() >= 1 && data.brand.size() <= 60
+        && data.model is string && data.model.size() >= 1 && data.model.size() <= 80
+        && data.year is number && data.year >= 1980 && data.year <= 2035
+        && data.condition in ['novo', 'seminovo']
+        && data.mileage is number && data.mileage >= 0 && data.mileage <= 2000000
+        && data.price is number && data.price >= 0 && data.price <= 50000000
+        && isOptionalString(data, 'color', 40)
+        && isOptionalString(data, 'transmission', 40)
+        && isOptionalString(data, 'fuel', 40)
+        && data.status in ['disponivel', 'reservado', 'vendido']
+        && isOptionalString(data, 'imageUrl', 400)
+        && isOptionalString(data, 'notes', 600)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidChannel(data) {
+      return data.keys().hasAll(['ownerId', 'label', 'phoneNumber', 'provider', 'department', 'aiEnabled', 'active', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'dealershipId', 'label', 'phoneNumber', 'provider', 'department', 'connectionState', 'aiEnabled', 'active', 'notes', 'createdAt', 'updatedAt'])
+        && data.ownerId is string && isValidId(data.ownerId)
+        && isOptionalString(data, 'dealershipId', 128)
+        && data.label is string && data.label.size() >= 1 && data.label.size() <= 80
+        && data.phoneNumber is string && data.phoneNumber.size() >= 4 && data.phoneNumber.size() <= 30
+        && data.provider in ['meta', 'zapi', 'evolution']
+        && data.department in ['geral', 'novo', 'seminovo']
+        && (!('connectionState' in data) || data.connectionState in ['nao_configurado', 'aguardando_token', 'ativo'])
+        && data.aiEnabled is bool
+        && data.active is bool
+        && isOptionalString(data, 'notes', 300)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidLead(data) {
+      return data.keys().hasAll(['ownerId', 'name', 'phone', 'stage', 'interestType', 'aiActive', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'dealershipId', 'name', 'phone', 'source', 'stage', 'interestType', 'vehicleModel', 'vehicleId', 'budget', 'paymentMethod', 'tradeIn', 'sellerId', 'sellerName', 'channelId', 'aiActive', 'aiSummary', 'lostReason', 'notes', 'nextFollowUp', 'lastMessagePreview', 'createdAt', 'updatedAt'])
+        && data.ownerId is string && isValidId(data.ownerId)
+        && isOptionalString(data, 'dealershipId', 128)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.phone is string && data.phone.size() >= 4 && data.phone.size() <= 30
+        && isOptionalString(data, 'source', 60)
+        && data.stage in ['novo', 'atendimento_ia', 'qualificado', 'visita_agendada', 'negociacao', 'vendido', 'perdido']
+        && data.interestType in ['indefinido', 'novo', 'seminovo']
+        && isOptionalString(data, 'vehicleModel', 120)
+        && isOptionalString(data, 'vehicleId', 128)
+        && isOptionalNumber(data, 'budget', 0, 50000000)
+        && isOptionalString(data, 'paymentMethod', 80)
+        && isOptionalString(data, 'tradeIn', 160)
+        && isOptionalString(data, 'sellerId', 128)
+        && isOptionalString(data, 'sellerName', 100)
+        && isOptionalString(data, 'channelId', 128)
+        && data.aiActive is bool
+        && isOptionalString(data, 'aiSummary', 1000)
+        && isOptionalString(data, 'lostReason', 240)
+        && isOptionalString(data, 'notes', 1500)
+        && isOptionalString(data, 'nextFollowUp', 40)
+        && isOptionalString(data, 'lastMessagePreview', 240)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidLeadMessage(data, leadId) {
+      return data.keys().hasAll(['ownerId', 'leadId', 'sender', 'text', 'createdAt'])
+        && data.keys().hasOnly(['ownerId', 'leadId', 'sender', 'text', 'authorName', 'createdAt'])
+        && data.ownerId is string && isValidId(data.ownerId)
+        && data.leadId is string && data.leadId == leadId && isValidId(data.leadId)
+        && data.sender in ['customer', 'ai', 'seller']
+        && data.text is string && data.text.size() >= 1 && data.text.size() <= 2000
+        && isOptionalString(data, 'authorName', 100)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidAppointment(data) {
+      return data.keys().hasAll(['ownerId', 'leadId', 'leadName', 'type', 'date', 'time', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'dealershipId', 'leadId', 'leadName', 'sellerId', 'sellerName', 'type', 'date', 'time', 'notes', 'status', 'createdAt', 'updatedAt'])
+        && data.ownerId is string && isValidId(data.ownerId)
+        && isOptionalString(data, 'dealershipId', 128)
+        && data.leadId is string && isValidId(data.leadId)
+        && data.leadName is string && data.leadName.size() >= 1 && data.leadName.size() <= 120
+        && isOptionalString(data, 'sellerId', 128)
+        && isOptionalString(data, 'sellerName', 100)
+        && data.type in ['visita', 'test_drive', 'reuniao', 'avaliacao_usado']
+        && data.date is string && data.date.size() >= 8 && data.date.size() <= 20
+        && data.time is string && data.time.size() >= 4 && data.time.size() <= 10
+        && isOptionalString(data, 'notes', 500)
+        && data.status in ['agendada', 'confirmada', 'realizada', 'cancelada', 'no_show']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /test/{docId} {
+      allow get: if isValidId(docId) && isSignedIn();
+      allow write: if false;
+    }
+
+    match /admins/{uid} {
+      allow get: if isValidId(uid) && isOwner(uid);
+      allow list: if isAdmin();
+      allow create: if isValidId(uid) && isAdmin() && isValidAdminMarker(incoming(), uid) && incoming().createdAt == request.time;
+      allow update, delete: if isValidId(uid) && isAdmin();
+    }
+
+    match /users/{uid} {
+      allow get: if isValidId(uid) && (isOwner(uid) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(uid)
+        && isOwner(uid)
+        && isValidUserProfile(incoming(), uid)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (incoming().role == 'seller' || isAdmin());
+      allow update: if isValidId(uid)
+        && isValidUserProfile(incoming(), uid)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (isOwner(uid) && incoming().role == existing().role && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'updatedAt']))
+        );
+      allow delete: if isValidId(uid) && isAdmin();
+
+      match /private/{infoId} {
+        allow get: if isValidId(uid) && isValidId(infoId) && (isOwner(uid) || isAdmin());
+        allow list: if false;
+        allow create: if isValidId(uid) && infoId == 'info'
+          && isOwner(uid)
+          && isValidUserPrivateInfo(incoming(), uid)
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(uid) && infoId == 'info'
+          && isValidUserPrivateInfo(incoming(), uid)
+          && incoming().uid == existing().uid
+          && incoming().updatedAt == request.time
+          && (isOwner(uid) || isAdmin())
+          && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'updatedAt']);
+        allow delete: if isValidId(uid) && isAdmin();
+      }
+    }
+
+    // White-label dealerships: managed strictly by master admin rafaelmendoncaal@gmail.com
+    match /dealerships/{dealershipId} {
+      allow get: if isValidId(dealershipId) && (isAdmin() || isOwner(existing().ownerId));
+      allow list: if isAdmin() || (isVerified() && existing().ownerId == request.auth.uid);
+      allow create: if isValidId(dealershipId)
+        && isAdmin()
+        && isValidDealership(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(dealershipId)
+        && isAdmin()
+        && isValidDealership(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'brandColor', 'logoUrl', 'address', 'businessHours', 'phone',
+          'active', 'aiName', 'aiTone', 'aiRules', 'aiFaq', 'qualificationQuestions',
+          'roundRobinIndex', 'updatedAt'
+        ]);
+      allow delete: if isValidId(dealershipId) && isAdmin();
+    }
+
+    match /settings/{ownerId} {
+      allow get: if isValidId(ownerId) && (isOwner(ownerId) || isAdmin());
+      allow list: if isAdmin() || (isVerified() && existing().ownerId == request.auth.uid);
+      allow create: if isValidId(ownerId)
+        && isOwner(ownerId)
+        && isValidStoreSettings(incoming(), ownerId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(ownerId)
+        && isValidStoreSettings(incoming(), ownerId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (isOwner(ownerId) || isAdmin())
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'dealershipName', 'address', 'businessHours', 'aiName', 'aiTone',
+          'aiRules', 'qualificationQuestions', 'roundRobinIndex', 'seeded', 'updatedAt'
+        ]);
+      allow delete: if isValidId(ownerId) && isAdmin();
+    }
+
+    match /sellers/{sellerId} {
+      allow get: if isValidId(sellerId) && (isOwner(existing().ownerId) || isAdmin());
+      allow list: if isAdmin() || (isVerified() && existing().ownerId == request.auth.uid);
+      allow create: if isValidId(sellerId)
+        && isVerified()
+        && isValidSeller(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(sellerId)
+        && isValidSeller(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (isOwner(existing().ownerId) || isAdmin())
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'dealershipId', 'name', 'email', 'memberRole', 'phone', 'specialty',
+          'workHours', 'active', 'leadCount', 'updatedAt'
+        ]);
+      allow delete: if isValidId(sellerId) && (isOwner(existing().ownerId) || isAdmin());
+    }
+
+    match /vehicles/{vehicleId} {
+      allow get: if isValidId(vehicleId) && (isOwner(existing().ownerId) || isAdmin());
+      allow list: if isAdmin() || (isVerified() && existing().ownerId == request.auth.uid);
+      allow create: if isValidId(vehicleId)
+        && isVerified()
+        && isValidVehicle(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(vehicleId)
+        && isValidVehicle(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (isOwner(existing().ownerId) || isAdmin())
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'dealershipId', 'title', 'brand', 'model', 'year', 'condition', 'mileage', 'price',
+          'color', 'transmission', 'fuel', 'status', 'imageUrl', 'notes', 'updatedAt'
+        ]);
+      allow delete: if isValidId(vehicleId) && (isOwner(existing().ownerId) || isAdmin());
+    }
+
+    match /whatsappChannels/{channelId} {
+      allow get: if isValidId(channelId) && (isOwner(existing().ownerId) || isAdmin());
+      allow list: if isAdmin() || (isVerified() && existing().ownerId == request.auth.uid);
+      allow create: if isValidId(channelId)
+        && isVerified()
+        && isValidChannel(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(channelId)
+        && isValidChannel(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (isOwner(existing().ownerId) || isAdmin())
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'dealershipId', 'label', 'phoneNumber', 'provider', 'department', 'connectionState',
+          'aiEnabled', 'active', 'notes', 'updatedAt'
+        ]);
+      allow delete: if isValidId(channelId) && (isOwner(existing().ownerId) || isAdmin());
+    }
+
+    match /leads/{leadId} {
+      allow get: if isValidId(leadId) && (isOwner(existing().ownerId) || isAdmin());
+      allow list: if isAdmin() || (isVerified() && existing().ownerId == request.auth.uid);
+      allow create: if isValidId(leadId)
+        && isVerified()
+        && isValidLead(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(leadId)
+        && isValidLead(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (isOwner(existing().ownerId) || isAdmin())
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'dealershipId', 'name', 'phone', 'source', 'stage', 'interestType', 'vehicleModel', 'vehicleId',
+          'budget', 'paymentMethod', 'tradeIn', 'sellerId', 'sellerName', 'channelId',
+          'aiActive', 'aiSummary', 'lostReason', 'notes', 'nextFollowUp',
+          'lastMessagePreview', 'updatedAt'
+        ]);
+      allow delete: if isValidId(leadId) && (isOwner(existing().ownerId) || isAdmin());
+
+      match /messages/{messageId} {
+        allow get: if isValidId(leadId) && isValidId(messageId) && (isOwner(existing().ownerId) || isAdmin());
+        allow list: if isAdmin() || (isVerified() && existing().ownerId == request.auth.uid);
+        allow create: if isValidId(leadId) && isValidId(messageId)
+          && isVerified()
+          && isValidLeadMessage(incoming(), leadId)
+          && incoming().ownerId == request.auth.uid
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/leads/$(leadId))
+          && (
+            get(/databases/$(database)/documents/leads/$(leadId)).data.ownerId == request.auth.uid ||
+            isAdmin()
+          );
+        allow update, delete: if isValidId(leadId) && isValidId(messageId) && isAdmin();
+      }
+    }
+
+    match /appointments/{appointmentId} {
+      allow get: if isValidId(appointmentId) && (isOwner(existing().ownerId) || isAdmin());
+      allow list: if isAdmin() || (isVerified() && existing().ownerId == request.auth.uid);
+      allow create: if isValidId(appointmentId)
+        && isVerified()
+        && isValidAppointment(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/leads/$(incoming().leadId))
+        && (
+          get(/databases/$(database)/documents/leads/$(incoming().leadId)).data.ownerId == request.auth.uid ||
+          isAdmin()
+        );
+      allow update: if isValidId(appointmentId)
+        && isValidAppointment(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().leadId == existing().leadId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (isOwner(existing().ownerId) || isAdmin())
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'dealershipId', 'leadName', 'sellerId', 'sellerName', 'type', 'date', 'time', 'notes', 'status', 'updatedAt'
+        ]);
+      allow delete: if isValidId(appointmentId) && (isOwner(existing().ownerId) || isAdmin());
+    }
+  }
+}
